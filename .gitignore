@@ -1,0 +1,8 @@
+
+# Deploy-time staging bundle for gva-backend: a scratch copy of the worker
+# source plus copies of already-live static assets, assembled only to build
+# the Cloudflare Pages deployment payload. Not source of truth — the real
+# worker source lives in gva-backend/src/_worker.js (tracked), and the static
+# assets are the live site itself. Keeping this out avoids committing
+# duplicate binary/HTML copies on every rebuild.
+gva-backend/site/
