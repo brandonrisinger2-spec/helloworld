@@ -389,6 +389,10 @@ async function patchedIndex(env, request) {
   }
   const headers = new Headers(assetResp.headers);
   headers.set('content-type', 'text/html; charset=utf-8');
+  headers.set('cache-control', 'no-store, no-cache, must-revalidate, max-age=0');
+  headers.delete('etag');
+  headers.delete('last-modified');
+  headers.delete('cf-cache-status');
   return new Response(html, { status: assetResp.status, headers });
 }
 
