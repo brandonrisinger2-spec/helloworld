@@ -434,6 +434,52 @@ html.app,html.app body{overscroll-behavior:none}
 html.app body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:pan-x pan-y}
 html.app input,html.app textarea{-webkit-user-select:text;user-select:text}
 html.app *{-webkit-tap-highlight-color:transparent}
+
+/* ---- tactile 3D press system (chunky, bouncy — reskin pass) ---- */
+@keyframes dPop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.08);opacity:1}100%{transform:scale(1);opacity:1}}
+@keyframes dBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.btn{box-shadow:0 5px 0 color-mix(in srgb, var(--amber) 55%, #000), 0 10px 20px color-mix(in srgb, var(--amber) 26%, transparent)}
+.btn:active{transform:translateY(4px); box-shadow:0 1px 0 color-mix(in srgb, var(--amber) 55%, #000)}
+.btn.alt{box-shadow:0 5px 0 color-mix(in srgb, var(--sky) 55%, #000), 0 10px 20px color-mix(in srgb, var(--sky) 28%, transparent)}
+.btn.alt:active{box-shadow:0 1px 0 color-mix(in srgb, var(--sky) 55%, #000)}
+.btn.mint{box-shadow:0 5px 0 color-mix(in srgb, var(--mint) 55%, #000)}
+.btn.mint:active{box-shadow:0 1px 0 color-mix(in srgb, var(--mint) 55%, #000)}
+.lrow,.pchip,.chord{transition:transform .1s ease, box-shadow .1s ease}
+.lrow:active,.pchip:active,.chord:active{transform:translateY(2px)}
+@media (hover:hover){ .lrow:hover,.pchip:hover,.chord:hover{border-color:color-mix(in srgb, var(--amber) 45%, var(--line))} }
+
+/* winding lesson path (Learn tab) */
+.pathwrap{display:flex; flex-direction:column; align-items:center; padding-top:6px}
+.pathnode{display:flex; flex-direction:column; align-items:center; width:190px; max-width:72vw; text-align:center; position:relative; border:0; background:transparent; padding:0; margin-top:32px; color:inherit}
+.pathnode:first-of-type{margin-top:6px}
+.pnbtn{position:relative; width:64px; height:64px; border-radius:50%; display:grid; place-items:center; flex:none; color:var(--muted); background:var(--surface2);
+  box-shadow:0 5px 0 color-mix(in srgb, var(--line) 200%, #000 15%), var(--shadow-sm); transition:transform .1s ease, box-shadow .1s ease}
+.pathnode:active .pnbtn{transform:translateY(4px); box-shadow:0 1px 0 color-mix(in srgb, var(--line) 200%, #000 15%)}
+.pathnode.done .pnbtn{background:var(--mint); color:var(--mint-ink); box-shadow:0 5px 0 color-mix(in srgb, var(--mint) 60%, #000)}
+.pathnode.done:active .pnbtn{box-shadow:0 1px 0 color-mix(in srgb, var(--mint) 60%, #000)}
+.pathnode.next .pnbtn{background:var(--amber); color:var(--amber-ink); box-shadow:0 5px 0 color-mix(in srgb, var(--amber) 60%, #000)}
+.pathnode.next:active .pnbtn{box-shadow:0 1px 0 color-mix(in srgb, var(--amber) 60%, #000)}
+.pathnode.locked{opacity:.66}
+.pathnode.locked .pnbtn{background:var(--surface2); color:var(--line); box-shadow:0 5px 0 color-mix(in srgb, var(--line) 160%, #000 8%)}
+.pnbtn svg{width:26px; height:26px}
+.pnlabel{margin-top:9px}
+.pnlabel b{display:block; font-size:14px; font-weight:800; line-height:1.22; color:var(--text)}
+.pnlabel span{display:block; font-size:12px; color:var(--muted); margin-top:2px; line-height:1.3}
+.pntag{position:absolute; top:-14px; left:50%; transform:translateX(-50%); background:var(--surface); color:var(--mint); border:2px solid var(--mint); border-radius:10px; padding:4px 10px; font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.04em; white-space:nowrap; z-index:2}
+.pntag::after{content:""; position:absolute; left:50%; bottom:-7px; width:0; height:0; margin-left:-6px; border:6px solid transparent; border-top-color:var(--mint)}
+.unitband{width:100%; max-width:280px; margin:26px auto 8px; border-radius:18px; background:linear-gradient(160deg, var(--hero-a), var(--hero-b)); color:#fff; padding:14px 18px; text-align:center; box-shadow:var(--shadow-md)}
+.unitband:first-child{margin-top:4px}
+.unitband b{display:block; font-family:var(--display); font-stretch:88%; font-size:15px; text-transform:uppercase; letter-spacing:.03em}
+.unitband span{font-size:12px; color:var(--hero-muted)}
+@media (prefers-reduced-motion: no-preference){
+  .pathnode.next .pnbtn{animation:dBounce 1.8s ease-in-out infinite}
+  .pntag{animation:dBounce 1.6s ease-in-out infinite}
+  .celebrate{animation:dPop .5s cubic-bezier(.34,1.56,.64,1) both}
+}
+@keyframes confettiFall{0%{transform:translateY(-16px) rotate(0deg); opacity:1}100%{transform:translateY(160px) rotate(420deg); opacity:0}}
+.confetti{position:relative}
+.confetti i{position:absolute; top:-10px; width:8px; height:14px; border-radius:2px; animation:confettiFall 1.05s ease-in forwards; pointer-events:none}
+@media (prefers-reduced-motion: reduce){ .confetti i{display:none} }
 </style>
 <script>
 /* installed (Home Screen) app: behave like a native app, no pinch zoom or page bounce */
@@ -939,8 +985,44 @@ window.__academy={isQuiz:isQuizCommand,parse:parseQuizRequest,norm:normQuiz,weak
 /* ---------- keyboard component ---------- */
 var LOW=36,HIGH=83,WW=27,BW=18,KM={};
 function isBlack(m){return[1,3,6,8,10].indexOf(m%12)>=0}
+/* ---- Web MIDI hardware input: whatever the on-screen keyboard currently taps into, a real MIDI keyboard taps into too ---- */
+var CURRENT_TAP=null,MIDI_STATE='unsupported',MIDI_DEVICE='';
+function midiStatusText(){
+  if(MIDI_STATE==='unsupported')return 'Not supported in this browser';
+  if(MIDI_STATE==='denied')return 'Permission denied';
+  if(MIDI_STATE==='connected')return 'Connected: '+MIDI_DEVICE;
+  return 'No MIDI keyboard connected';
+}
+function onMIDIMessage(e){
+  var d=e.data;if(!d||d.length<3)return;
+  var cmd=d[0]&0xF0,note=d[1],vel=d[2];
+  if(cmd===0x90&&vel>0&&CURRENT_TAP&&note>=0&&note<=127)CURRENT_TAP(Math.max(LOW,Math.min(HIGH,note)));
+}
+function wireMidiInput(input){
+  input.onmidimessage=onMIDIMessage;
+}
+function midiPortName(access){
+  var first=Array.from(access.inputs.values())[0];
+  return first?(first.name||'MIDI keyboard'):'';
+}
+function initMIDI(){
+  if(!navigator.requestMIDIAccess){MIDI_STATE='unsupported';return}
+  navigator.requestMIDIAccess().then(function(access){
+    Array.from(access.inputs.values()).forEach(wireMidiInput);
+    MIDI_DEVICE=midiPortName(access);
+    MIDI_STATE=access.inputs.size?'connected':'none';
+    access.onstatechange=function(ev){
+      var p=ev.port;if(!p||p.type!=='input')return;
+      if(p.state==='connected'){wireMidiInput(p);MIDI_DEVICE=p.name||MIDI_DEVICE;MIDI_STATE='connected'}
+      else if(p.state==='disconnected'){MIDI_STATE=access.inputs.size?'connected':'none'}
+      if($('stMidiStatus'))$('stMidiStatus').textContent=midiStatusText();
+    };
+    if($('stMidiStatus'))$('stMidiStatus').textContent=midiStatusText();
+  }).catch(function(){MIDI_STATE='denied';if($('stMidiStatus'))$('stMidiStatus').textContent=midiStatusText()});
+}
 function kbdMarkup(id,compact){return '<div class="kbd-scroll'+(compact?' compact':'')+'" id="'+id+'-s" tabindex="0" aria-label="Piano keyboard, C2 to B5. Scroll sideways to see every key."><div class="kbd" id="'+id+'"></div></div>'}
 function mountKbd(id,onTap,compact){
+  CURRENT_TAP=onTap;
   var host=$(id),scroller=$(id+'-s'),els={},xs={},wi=0,frag=document.createDocumentFragment(),userScroll=false;
   var ww=compact?20:WW,bw=compact?14:BW,kh=compact?118:158;
   host.style.height=kh+'px';
@@ -2263,23 +2345,34 @@ function renderLearn(){
   if(nxt)h+='<div class="row"><button class="btn" id="cont" type="button">'+(S.done[nxt]&&needsCheck(lessonById(nxt))&&!S.mastered[nxt]?'Mastery check: ':(done||Object.keys(S.done).length?'Continue: ':'Start: '))+lessonById(nxt).t+'</button></div>';
   h+='</div>';
   var sel=Math.max(0,LEVELS.indexOf(S.level||'Beginner')),order=[sel];
+  var LVLSUB=['Keys, scales and your first chords','Numbers, 7ths and turnarounds','Reharm, voicings and color tones'];
+  var checkIcon='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var playIcon='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+  function pathOffset(i){var c=i%8;return [0,1,2,1,0,-1,-2,-1][c]*34}
   order.forEach(function(li){
     var name=LEVELS[li];
-    h+='<section class="lvlsec"><div class="lvlhead"><h3>'+name+'</h3>'+''+'</div>';
-    LESSONS.filter(function(l){return l.lvl===li}).forEach(function(l){
-      var open=lessonOpen(l),mast=isMastered(l),pend=!!S.done[l.id]&&!mast,cls='lrow'+(mast?' done':(l.id===nxt?' next':''))+(open?'':' locked');
-      h+='<button type="button" class="'+cls+'" data-l="'+l.id+'"><span class="st">'+(mast?'✓':(open?LESSONS.indexOf(l)+1:'')) +(!open?lockSvg.replace('class="lock"','class="lock" style="margin:0"'):'')+'</span><span><b>'+l.t+(l.scale?'<span class="tg2">Scale</span>':'')+(pend?'<span class="tg2">Check due</span>':'')+'</b><span class="s">'+(open?l.s:(trialLessonLocked(l)?'Get lifetime access to unlock':lockMsg(l)).replace(' this one.',' this lesson.').replace('to unlock this lesson.','to unlock'))+'</span></span><span class="go" aria-hidden="true">›</span></button>';
+    h+='<div class="unitband"><b>'+name+'</b><span>'+(LVLSUB[li]||'')+'</span></div><div class="pathwrap">';
+    LESSONS.filter(function(l){return l.lvl===li}).forEach(function(l,idx){
+      var open=lessonOpen(l),mast=isMastered(l),pend=!!S.done[l.id]&&!mast,isNext=l.id===nxt;
+      var cls='pathnode'+(mast?' done':(isNext?' next':''))+(open?'':' locked');
+      var icon=mast?checkIcon:(!open?lockSvg.replace('class="lock"','class="lock" width="20" height="22"'):(isNext?playIcon:(idx+1)));
+      var sub=open?l.s:(trialLessonLocked(l)?'Get lifetime access to unlock':lockMsg(l)).replace(' this one.',' this lesson.').replace('to unlock this lesson.','to unlock');
+      h+='<button type="button" class="'+cls+'" data-l="'+l.id+'" style="transform:translateX('+pathOffset(idx)+'px)">'+
+        (isNext?'<span class="pntag" aria-hidden="true">Start</span>':'')+
+        '<span class="pnbtn" aria-hidden="true">'+icon+'</span>'+
+        '<span class="pnlabel"><b>'+l.t+(l.scale?'<span class="tg2">Scale</span>':'')+(pend?'<span class="tg2">Check due</span>':'')+'</b><span>'+sub+'</span></span>'+
+        '</button>';
     });
-    h+='</section>';
+    h+='</div>';
   });
   $('view').innerHTML=h;
   wireInstallBanner();
   $('retake').onclick=startQuiz;
   Array.prototype.forEach.call(document.querySelectorAll('#lvlseg button'),function(b){
-    b.onclick=function(){S.level=b.dataset.lv;save();renderLearn();var sc=document.querySelector('.lvlsec');if(sc){window.scrollTo(0,0)}};
+    b.onclick=function(){S.level=b.dataset.lv;save();renderLearn();var sc=document.querySelector('.unitband');if(sc){window.scrollTo(0,0)}};
   });
   if($('cont'))$('cont').onclick=function(){if(S.done[nxt]&&needsCheck(lessonById(nxt))&&!S.mastered[nxt])startMastery(nxt);else openLesson(nxt)};
-  Array.prototype.forEach.call(document.querySelectorAll('.lrow'),function(b){
+  Array.prototype.forEach.call(document.querySelectorAll('.pathnode'),function(b){
     b.onclick=function(){var l=lessonById(b.dataset.l);if(!lessonOpen(l))return trialLessonLocked(l)?openPlans('Your trial includes every Beginner lesson and the first '+TRIAL_LESSONS+' Intermediate and Advanced lessons.','Unlock this lesson'):toast(lockMsg(l));if(S.done[l.id]&&needsCheck(l)&&!S.mastered[l.id])return startMastery(l.id);openLesson(l.id)};
   });
 }
@@ -2964,9 +3057,18 @@ function jbubble(text,label){
 }
 function drillBubble(l){return DRILLS[l.id]?'<div class="stack" style="margin-top:2px">'+jbubble(esc(DRILLS[l.id]),'Jason · 5-minute drill')+'</div>':''}
 
+var CONFETTI_COLORS=['var(--amber)','var(--mint)','var(--sky)','var(--rose)'];
+function confettiHtml(n){
+  var h='<div class="confetti" aria-hidden="true">';
+  for(var i=0;i<n;i++){
+    var left=4+Math.random()*92,delay=(Math.random()*.25).toFixed(2),rot=Math.floor(Math.random()*360);
+    h+='<i style="left:'+left+'%; background:'+CONFETTI_COLORS[i%CONFETTI_COLORS.length]+'; animation-delay:'+delay+'s; transform:rotate('+rot+'deg)"></i>';
+  }
+  return h+'</div>';
+}
 function renderLessonDone(){
   var l=curLesson(),nx=nextLessonId();
-  $('view').innerHTML='<div class="card stack"><p class="eyebrow">Lesson finished</p><h2>'+l.t+'</h2><p class="muted">Nice work. Try it again in another key from the key row, or move on.</p>'+drillBubble(l)+'<div class="row">'+
+  $('view').innerHTML='<div class="card stack celebrate">'+confettiHtml(18)+'<p class="eyebrow">Lesson finished</p><h2>'+l.t+'</h2><p class="muted">Nice work. Try it again in another key from the key row, or move on.</p>'+drillBubble(l)+'<div class="row">'+
     (nx?'<button class="btn" id="dnext" type="button">Next: '+lessonById(nx).t+'</button>':'')+
     '<button class="btn ghost" id="dback" type="button">Back to lessons</button><button class="btn ghost" id="dagain" type="button">Redo this lesson</button></div></div>';
   if($('dnext'))$('dnext').onclick=function(){openLesson(nx)};
@@ -4057,6 +4159,7 @@ function enterApp(){
     if(resumed&&S.view!=='learn')toast('Welcome back. You are right where you left off.');
     maybeTour();
     maybeWhatsNew();
+    initMIDI();
   }else{render();renderAcct()}
 }
 function afterSignIn(){
@@ -4198,6 +4301,7 @@ function drawSettings(){
       '<p class="hint">Your progress is saved to your account and follows you to any device.</p></div>'+
       '<div class="card stack"><p class="eyebrow">Preferences</p><div class="row" style="justify-content:space-between;align-items:center"><span><b>Key labels</b><span class="muted" style="display:block;font-size:13px">What shows on the keyboard</span></span>'+
       '<div class="seg" role="group" aria-label="Key labels"><button type="button" id="stLN" aria-pressed="'+(S.labels==='names')+'">Notes</button><button type="button" id="stLU" aria-pressed="'+(S.labels==='nums')+'">Numbers</button></div></div></div>'+
+      '<div class="card stack"><div class="row" style="justify-content:space-between;align-items:center"><span><b>MIDI keyboard</b><span class="muted" style="display:block;font-size:13px" id="stMidiStatus">'+esc(midiStatusText())+'</span></span>'+(MIDI_STATE==='unsupported'?'':'<button class="btn ghost" id="stMidiRetry" type="button">'+(MIDI_STATE==='connected'?'Refresh':'Connect')+'</button>')+'</div><p class="hint">Plug in a USB or Bluetooth MIDI keyboard and play it anywhere you can tap the on-screen keys.</p></div>'+
       '<div class="card stack"><div class="row" style="justify-content:space-between;align-items:center"><span><b>Jason\'s voice</b><span class="muted" style="display:block;font-size:13px">Hear him in the quick tour</span></span><div class="seg" role="group" aria-label="Jason voice"><button type="button" id="stVoxOn" aria-pressed="'+voiceOn()+'">On</button><button type="button" id="stVoxOff" aria-pressed="'+(!voiceOn())+'">Off</button></div></div><div class="row" style="justify-content:space-between;align-items:center"><span><b>Coach Jason reactions</b><span class="muted" style="display:block;font-size:13px">A quick cheer or tip when you answer</span></span><div class="seg" role="group" aria-label="Coach reactions"><button type="button" id="stCoachOn" aria-pressed="'+coachOn()+'">On</button><button type="button" id="stCoachOff" aria-pressed="'+(!coachOn())+'">Off</button></div></div></div>'+
       (isStandalone()?'':'<div class="card stack" id="stInstCard"><p class="eyebrow">Install the app</p><p class="muted">'+installHow()+'</p>'+(!isIOS()&&instEvt?'<button class="btn" id="stInst" type="button">Add to home screen</button>':'')+'</div>')+
       '<div class="card stack"><p class="eyebrow">Help</p>'+
@@ -4228,6 +4332,7 @@ function drawSettings(){
     if($('stSub'))$('stSub').onclick=openPlans;
     $('stLN').onclick=function(){S.labels='names';save();drawSettings()};
     $('stLU').onclick=function(){S.labels='nums';save();drawSettings()};
+    if($('stMidiRetry'))$('stMidiRetry').onclick=function(){initMIDI();drawSettings()};
     $('stVoxOn').onclick=function(){voiceSet(true);drawSettings()};
     $('stVoxOff').onclick=function(){voiceSet(false);drawSettings()};
     $('stCoachOn').onclick=function(){coachSet(true);drawSettings()};
