@@ -1,10 +1,14 @@
 /* Gospel Vault Academy — API backend (Cloudflare Pages Advanced Mode worker)
  * Rebuilt 2026-12-03 after the original source was lost (never committed to
  * git; deployed by hand to Cloudflare in an earlier session).
+ * Switched 2026-12-03 from a one-time "lifetime access" purchase to a $50/mo
+ * recurring membership (Stripe Price price_1Uim61RqgUQVzBeluUegAeEZ), with a
+ * 3-day free trial built into the subscription itself.
  *
  * Routes:
- *   GET  /api/config    - public app config (supabase url/anon key, founding-spot count)
- *   POST /api/checkout  - create a Stripe Checkout Session for lifetime access
+ *   GET  /api/config      - public app config (supabase url/anon key, bot cap)
+ *   POST /api/start-trial - create a Stripe Checkout Session (subscription mode,
+ *                           3-day trial) to start membership at signup
  *   POST /api/portal    - create a Stripe Billing Portal session
  *   POST /api/chat      - proxy one turn to Claude for the MIDI Bot coach ("Jason")
  *   POST /api/feedback  - store in-app feedback
@@ -16,10 +20,8 @@
  *   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, ANTHROPIC_API_KEY
  */
 
-const LIFETIME_CAP = 200;
-const LIFETIME_PROMISED = 126; /* founding spots promised outside the app */
-const LIFETIME_PRICE = 50;     /* founding, dollars */
-const LIFETIME_REGULAR_PRICE = 599;
+const MEMBERSHIP_PRICE_ID = 'price_1Uim61RqgUQVzBeluUegAeEZ'; /* $50/mo recurring */
+const TRIAL_DAYS = 3;
 const BOT_MONTH_CAP = 50;
 const SITE_ORIGIN = 'https://academy.gospelmidivault.com';
 const CLAUDE_MODEL = 'claude-haiku-5-5';
@@ -95,77 +97,57 @@ async function rpc(env, name, args) {
   return { ok: r.ok, status: r.status, value: j };
 }
 
-async function countLifetimeMembers(env) {
-  const r = await fetch(
-    sbBase(env) + '/rest/v1/profiles?select=id&subscription_status=eq.lifetime',
-    { method: 'HEAD', headers: adminHeaders(env, { Prefer: 'count=exact' }) }
-  );
-  const range = r.headers.get('content-range') || '';
-  const m = /\/(\d+)$/.exec(range);
-  return m ? parseInt(m[1], 10) : 0;
-}
-
 /* ---------------- routes ---------------- */
 
 async function apiConfig(env) {
-  let left;
-  try {
-    const count = await countLifetimeMembers(env);
-    left = Math.max(0, LIFETIME_CAP - LIFETIME_PROMISED - count);
-  } catch (e) {
-    left = 0;
-  }
   return json({
     url: env.SUPABASE_URL,
     anon: env.SUPABASE_ANON_KEY,
-    lifetime_left: left,
-    lifetime_cap: LIFETIME_CAP,
-    lifetime_price: LIFETIME_PRICE,
-    lifetime_regular_price: LIFETIME_REGULAR_PRICE,
     bot_month: BOT_MONTH_CAP,
   });
 }
 
-async function apiCheckout(request, env) {
+async function apiStartTrial(request, env) {
   const user = await supaUser(request, env);
   if (!user) return json({ error: 'Please sign in again.' }, 401);
-  const body = await request.json().catch(() => ({}));
-  if (body.plan !== 'lifetime') {
-    return json({ error: 'That plan is not available right now.' }, 400);
-  }
-  const prof = await getProfile(user.id, env);
+  let prof = await getProfile(user.id, env);
   if (!prof) return json({ error: 'Your account is not set up yet. Please contact support.' }, 400);
-  if (prof.subscription_status === 'lifetime') {
-    return json({ error: 'You already have lifetime access.' }, 400);
+  if (prof.subscription_status === 'lifetime' || prof.subscription_status === 'active' || prof.subscription_status === 'trialing') {
+    return json({ error: 'You already have an active membership.' }, 400);
   }
 
-  let spotsLeft = 0;
-  try {
-    const count = await countLifetimeMembers(env);
-    spotsLeft = Math.max(0, LIFETIME_CAP - LIFETIME_PROMISED - count);
-  } catch (e) {}
-  const founding = body.tier === 'founding' && spotsLeft > 0;
-  const amountCents = (founding ? LIFETIME_PRICE : LIFETIME_REGULAR_PRICE) * 100;
-  const name = founding
-    ? 'Gospel Vault Academy — Founding Member Lifetime Access'
-    : 'Gospel Vault Academy — Lifetime Access';
+  let customerId = prof.stripe_customer_id;
+  if (!customerId) {
+    const cparams = new URLSearchParams();
+    cparams.set('email', user.email || prof.email || '');
+    cparams.set('metadata[uid]', user.id);
+    const cres = await fetch('https://api.stripe.com/v1/customers', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + env.STRIPE_SECRET_KEY,
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: cparams,
+    });
+    const cj = await cres.json().catch(() => ({}));
+    if (!cres.ok) {
+      return json({ error: (cj.error && cj.error.message) || 'Could not set up billing.' }, 400);
+    }
+    customerId = cj.id;
+    await patchProfile(user.id, { stripe_customer_id: customerId }, env);
+  }
 
   const params = new URLSearchParams();
-  params.set('mode', 'payment');
-  params.set('success_url', SITE_ORIGIN + '/?checkout=success');
-  params.set('cancel_url', SITE_ORIGIN + '/?checkout=cancel');
+  params.set('mode', 'subscription');
+  params.set('customer', customerId);
+  params.set('success_url', SITE_ORIGIN + '/?cardsaved=1');
+  params.set('cancel_url', SITE_ORIGIN + '/?cardcancel=1');
   params.set('client_reference_id', user.id);
   params.set('metadata[uid]', user.id);
+  params.set('line_items[0][price]', MEMBERSHIP_PRICE_ID);
   params.set('line_items[0][quantity]', '1');
-  params.set('line_items[0][price_data][currency]', 'usd');
-  params.set('line_items[0][price_data][unit_amount]', String(amountCents));
-  params.set('line_items[0][price_data][product_data][name]', name);
-  if (prof.stripe_customer_id) {
-    params.set('customer', prof.stripe_customer_id);
-  } else {
-    params.set('customer_email', user.email || prof.email || '');
-    params.set('customer_creation', 'always');
-  }
+  params.set('subscription_data[trial_period_days]', String(TRIAL_DAYS));
+  params.set('subscription_data[metadata][uid]', user.id);
 
   const res = await fetch('https://api.stripe.com/v1/checkout/sessions', {
     method: 'POST',
@@ -314,15 +296,11 @@ async function apiWebhook(request, env) {
     if (evt.type === 'checkout.session.completed') {
       const s = evt.data.object;
       const uid = (s.metadata && s.metadata.uid) || s.client_reference_id;
-      if (uid) {
-        if (s.customer) await patchProfile(uid, { stripe_customer_id: s.customer }, env);
-        if (s.mode === 'payment' && s.payment_status === 'paid') {
-          await rpc(env, 'grant_lifetime', {
-            p_uid: uid,
-            p_pi: s.payment_intent || '',
-            p_cap: LIFETIME_CAP - LIFETIME_PROMISED,
-          });
-        }
+      if (uid && s.customer) {
+        /* subscription status itself is driven by the customer.subscription.*
+         * events below (sub.metadata.uid); here we just make sure the
+         * customer id is on file. */
+        await patchProfile(uid, { stripe_customer_id: s.customer }, env);
       }
     } else if (evt.type === 'charge.refunded') {
       const c = evt.data.object;
@@ -362,7 +340,7 @@ export default {
     const p = url.pathname;
     try {
       if (p === '/api/config' && request.method === 'GET') return await apiConfig(env);
-      if (p === '/api/checkout' && request.method === 'POST') return await apiCheckout(request, env);
+      if (p === '/api/start-trial' && request.method === 'POST') return await apiStartTrial(request, env);
       if (p === '/api/portal' && request.method === 'POST') return await apiPortal(request, env);
       if (p === '/api/chat' && request.method === 'POST') return await apiChat(request, env);
       if (p === '/api/feedback' && request.method === 'POST') return await apiFeedback(request, env);
